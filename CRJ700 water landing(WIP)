@@ -1,0 +1,105 @@
+ // 1. Initialize the Viewer with standard 3D global terrain
+const viewer = new Cesium.Viewer("cesiumContainer", {
+  shouldAnimate: true
+});
+
+// 2. telemetry data over the Pacific Ocean 
+// Final point descends to sea level to represent an ocean impact.
+const flightData = [
+  { time: "2026-10-04T12:00:00Z", lon: -124.6000, lat: 44.8000, alt: 3500 },
+  { time: "2026-10-04T12:00:30Z", lon: -124.7000, lat: 44.7200, alt: 3000 },
+  { time: "2026-10-04T12:01:00Z", lon: -124.8200, lat: 44.6300, alt: 2200 },
+  { time: "2026-10-04T12:01:30Z", lon: -124.9500, lat: 44.5200, alt: 1400 },
+  { time: "2026-10-04T12:02:00Z", lon: -125.0500, lat: 44.4300, alt: 600 },
+  { time: "2026-10-04T12:02:30Z", lon: -125.1200, lat: 44.3500, alt: 0 }
+];
+
+// 3. Configure timeline and clock
+const startTime = Cesium.JulianDate.fromIso8601(flightData[0].time);
+const stopTime = Cesium.JulianDate.fromIso8601(
+  flightData[flightData.length - 1].time
+);
+
+viewer.clock.startTime = startTime.clone();
+viewer.clock.stopTime = stopTime.clone();
+viewer.clock.currentTime = startTime.clone();
+viewer.clock.clockRange = Cesium.ClockRange.CLAMPED;
+viewer.clock.multiplier = 5;
+
+viewer.timeline.zoomTo(startTime, stopTime);
+
+// 4. Create sampled positions
+const positionProperty = new Cesium.SampledPositionProperty();
+
+flightData.forEach((point) => {
+  const time = Cesium.JulianDate.fromIso8601(point.time);
+
+  const position = Cesium.Cartesian3.fromDegrees(
+    point.lon,
+    point.lat,
+    point.alt
+  );
+
+  positionProperty.addSample(time, position);
+});
+
+// 5. Creates the flight reconstruction entity
+const aircraftEntity = viewer.entities.add({
+  name: "Bombardier CRJ700 Reconstruction",
+
+  availability: new Cesium.TimeIntervalCollection([
+    new Cesium.TimeInterval({
+      start: startTime,
+      stop: stopTime
+    })
+  ]),
+
+  position: positionProperty,
+
+  orientation: new Cesium.VelocityOrientationProperty(
+    positionProperty
+  ),
+
+  // Replace with  CRJ700 model 
+  model: {
+    uri: "
+    // to do: replace with flight radar24 model
+  },
+
+  path: {
+    resolution: 1,
+    material: new Cesium.PolylineGlowMaterialProperty({
+      glowPower: 0.2,
+      color: Cesium.Color.RED
+    }),
+    width: 6,
+    leadTime: 0,
+    trailTime: 300
+  }
+});
+
+// Follow the aircraft
+viewer.trackedEntity = aircraftEntity;
+
+// Optional: mark the final ocean impact location
+const lastPoint = flightData[flightData.length - 1];
+
+viewer.entities.add({
+  position: Cesium.Cartesian3.fromDegrees(
+    lastPoint.lon,
+    lastPoint.lat,
+    lastPoint.alt
+  ),
+  point: {
+    pixelSize: 15,
+    color: Cesium.Color.YELLOW,
+    outlineColor: Cesium.Color.BLACK,
+    outlineWidth: 2
+  },
+  label: {
+    text: "Impact Location",
+    pixelOffset: new Cesium.Cartesian2(0, -25)
+  }
+});
+
+
